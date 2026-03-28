@@ -11,7 +11,8 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
 # Constants & Secrets
 GITHUB_TOKEN = st.secrets.get("MY_GITHUB_TOKEN", "REPLACE_ME")
-REPO_NAME = st.secrets.get("REPO_NAME", 'ogihara-hiroki/my-dashboard')
+DEFAULT_REPO = "ogihara-hiroki/my-dashboard"
+REPO_NAME = st.secrets.get("REPO_NAME", DEFAULT_REPO)
 STATUS_FILE = 'status.txt'
 TOGGL_TOKEN = st.secrets.get("TOGGL_TOKEN", "REPLACE_ME")
 TOGGL_WORKSPACE_ID = st.secrets.get("TOGGL_WORKSPACE_ID", "REPLACE_ME")
@@ -20,12 +21,13 @@ TOGGL_WORKSPACE_ID = st.secrets.get("TOGGL_WORKSPACE_ID", "REPLACE_ME")
 SAMPLING_INTERVAL = 10 
 
 APP_CATEGORIES = {
-    'Automation Studio (設計)': ['automation studio'],
-    'IDE (開発)': ['visual studio', 'vscode', 'intellij', 'pycharm', 'cursor'],
-    'Excel (作業/資料)': ['excel'],
-    'ブラウザ (調査/メール)': ['chrome', 'edge', 'firefox', 'safari'],
-    'フォルダ (探す無駄)': ['エクスプローラー', 'folder', 'finder'],
+    'Automation Studio (設計)': ['automation studio', 'asb_machine', 'safedesigner'],
+    'IDE (開発)': ['visual studio', 'vscode', 'intellij', 'pycharm', 'cursor', 'notepad++', 'tortoisegit'],
+    'Office/Excel (資料作成)': ['excel', 'word', 'powerpoint', 'google ドキュメント', 'google スプレッドシート', 'google プレゼンテーション'],
+    'ブラウザ (調査/メール)': ['chrome', 'edge', 'firefox', 'safari', 'メール', 'gmail', 'outlook'],
+    'フォルダ (ファイル操作)': ['エクスプローラー', 'folder', 'finder', 'デスクトップ', 'ダウンロード'],
     'コミュニケーション': ['slack', 'teams', 'zoom', 'discord', 'line'],
+    'Idle/Locked (休憩/離席)': ['ロック画面', 'lock screen', 'フォト', 'google フォト'],
     'その他': []
 }
 
@@ -38,10 +40,32 @@ st.set_page_config(
 
 # --- 🛠️ Logic ---
 
+def get_github_status():
+    """Reads the current status from GitHub to sync the UI."""
+    if GITHUB_TOKEN == "REPLACE_ME":
+        return "UNKNOWN"
+    try:
+        url = f"https://api.github.com/repos/{REPO_NAME}/contents/{STATUS_FILE}"
+        headers = {"Authorization": f"token {GITHUB_TOKEN}"}
+        res = requests.get(url, headers=headers).json()
+        if 'content' in res:
+            return base64.b64decode(res['content']).decode('utf-8').strip()
+    except:
+        pass
+    return "UNKNOWN"
+
 def update_github_status(status_text):
     """Updates the status.txt file on GitHub to control remote logging."""
     if GITHUB_TOKEN == "REPLACE_ME":
         return
+    
+    # Initialize session state for status to avoid redundant calls
+    if 'last_status' not in st.session_state:
+        st.session_state.last_status = None
+    
+    if st.session_state.last_status == status_text:
+        return
+
     try:
         url = f"https://api.github.com/repos/{REPO_NAME}/contents/{STATUS_FILE}"
         headers = {"Authorization": f"token {GITHUB_TOKEN}"}
@@ -54,6 +78,7 @@ def update_github_status(status_text):
         data = {"message": f"Switch to {status_text}", "content": content, "sha": sha}
         res_put = requests.put(url, headers=headers, json=data)
         if res_put.status_code == 200:
+            st.session_state.last_status = status_text
             st.toast(f"GitHub Status Updated: {status_text}", icon="✅")
     except Exception as e:
         st.error(f"GitHub Update Failed: {e}")
@@ -77,7 +102,7 @@ def get_pc_analysis(target_date_val, mode="日次"):
             period_text = f"({start_of_week} 〜 {end_of_week})"
             
         if df_filtered.empty:
-            return None, period_text
+            return None, period_text, None
             
         def detect_app(title):
             title = str(title).lower()
@@ -87,13 +112,19 @@ def get_pc_analysis(target_date_val, mode="日次"):
             return 'その他'
             
         df_filtered['アプリ'] = df_filtered['window_title'].apply(detect_app)
+        
+        # Data for Breakdown
         df_res = df_filtered['アプリ'].value_counts().reset_index()
         df_res.columns = ['アプリ', '合計時間(h)']
-        # Convert sampling counts to hours
         df_res['合計時間(h)'] = round(df_res['合計時間(h)'] * SAMPLING_INTERVAL / 3600, 2)
-        return df_res, period_text
+        
+        # Data for Timeline
+        df_timeline = df_filtered.copy()
+        
+        return df_res, period_text, df_timeline
     except Exception as e:
-        return None, ""
+        st.error(f"PC Analysis Failed: {e}")
+        return None, "", None
 
 @st.cache_data(ttl=300)
 def get_toggl_analysis(target_date_val, mode="日次"):
@@ -117,9 +148,9 @@ def get_toggl_analysis(target_date_val, mode="日次"):
         
         if res.status_code != 200:
             if res.status_code == 402:
-                st.warning("Toggl API limit reached (402). Using cached data.")
+                st.warning("Toggl API limit reached (402).")
             elif res.status_code == 401:
-                st.error("Toggl Authentication failed. Check your token.")
+                st.error("Toggl Authentication failed.")
             return None
         
         raw_data = res.json()
