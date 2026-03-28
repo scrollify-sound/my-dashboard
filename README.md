@@ -1,40 +1,48 @@
-# 🚀 Work Analysis Pro
+# 🚀 Work Analysis Pro v2.0
 
-A premium Streamlit dashboard for analyzing productivity by correlating PC activity logs with Toggl Track time entries.
+> **Empowering Productivity through Data-Driven Insights.**
 
-## ✨ Features
+Work Analysis Pro is a premium executive dashboard that correlates your PC activity logs with manual Toggl Track entries to visualize efficiency, identify activity gaps, and provide a 360-degree view of your workday.
 
-- **Real-time PC Activity Analysis**: Categorizes window titles into logical work areas (IDE, Design, Browser, etc.).
-- **Toggl Integration**: Fetches summary time entries directly from Toggl Track API v3.
-- **Efficiency Gap Analysis**: Automatically calculates the difference between "Active PC Time" and "Manual Tracks".
-- **Remote Control**: Toggle your PC logger's recording state remotely via GitHub.
-- **Premium UI**: Modern glassmorphism design with responsive charts.
+![Dashboard Preview](https://img.icons8.com/fluency/240/dashboard.png)
 
-## 🛠️ Setup
+## ✨ Premium Features
 
-### 1. Prerequisites
-- Python 3.8+
-- GitHub Personal Access Token (with `repo` scope)
-- Toggl Track API Token
+-   **💎 Glassmorphism Interface**: A state-of-the-art UI with blurred surfaces, vibrant gradients, and responsive layouts.
+-   **📈 Activity Timeline**: High-resolution distribution chart showing *exactly when* and *how* you worked throughout the day.
+-   **🛡️ System Health Monitor**: Real-time connectivity status for GitHub and Toggl API integrations.
+-   **🧩 Smart Categorization**: Advanced keyword matching for IDEs, Design tools, Browser activity, and Japanese application titles.
+-   **📡 Remote Control**: Bi-directional synchronization with your PC logger via GitHub webhooks/API.
+-   **⚖️ Efficiency Gap Analysis**: Automatic calculation of "Manual Tracks" vs "Active PC Time" to highlight untracked work.
 
-### 2. Installation
+## 🛠️ Setup & Configuration
+
+### 1. Requirements
+- Python 3.9+
+- GitHub Personal Access Token (`repo` scope)
+- Toggl Track API Token & Workspace ID
+
+### 2. Quick Start
 ```bash
 pip install -r requirements.txt
+streamlit run app.py
 ```
 
-### 3. Configuration (Secrets)
-Create a `.streamlit/secrets.toml` file or set these in your Streamlit Cloud environment:
+### 3. Secrets Management
+Configure your `.streamlit/secrets.toml` with the following:
 
 ```toml
-MY_GITHUB_TOKEN = "your_github_token"
-REPO_NAME = "your_username/repo_name"
-TOGGL_TOKEN = "your_toggl_token"
-TOGGL_WORKSPACE_ID = "your_workspace_id"
+MY_GITHUB_TOKEN = "ghp_xxxxxxxxxxxx"
+REPO_NAME = "username/repo"
+TOGGL_TOKEN = "xxxxxxxxxxxxxxxx"
+TOGGL_WORKSPACE_ID = "1234567"
 ```
 
-## 📊 Analytics Logic
-- **PC Logs**: Assumes a sampling interval (default: 10s) to calculate total hours per application category.
-- **Categories**: Automatically groups keywords like 'vscode', 'excel', and 'slack' into high-level buckets.
+## 📊 Logic Engine
+
+-   **Sampling**: Default 10s intervals for high-fidelity activity logs.
+-   **Categorization**: Multi-language support (English/Japanese) for window titles.
+-   **Exclusion**: "Idle/Locked" states are automatically filtered from productivity metrics but visible in the breakdown.
 
 ---
-*Created for maximum productivity and clarity.*
+*Built for those who value every second.*
