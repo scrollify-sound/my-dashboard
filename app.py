@@ -173,71 +173,158 @@ def get_toggl_analysis(target_date_val, mode="日次"):
 
 # --- 🎨 UI Components ---
 
+# --- 🎨 UI Components ---
+
 # Custom CSS for Premium Look
 st.markdown("""
 <style>
-    .main {
-        background: linear-gradient(135deg, #1e1e2f 0%, #2d2d44 100%);
-        color: #ffffff;
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Outfit:wght@300;500;700&display=swap');
+
+    .stApp {
+        background: radial-gradient(circle at top right, #1a1a2e, #16213e);
+        color: #e0e0e0;
+        font-family: 'Outfit', sans-serif;
     }
-    .stMetric {
-        background: rgba(255, 255, 255, 0.05);
-        padding: 15px;
-        border-radius: 10px;
+    
+    [data-testid="stSidebar"] {
+        background-color: rgba(26, 26, 46, 0.8);
+        backdrop-filter: blur(10px);
+        border-right: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+    .main .block-container {
+        padding-top: 2rem;
+    }
+
+    /* Glass Cards for Metrics */
+    div[data-testid="stMetric"] {
+        background: rgba(255, 255, 255, 0.03);
         border: 1px solid rgba(255, 255, 255, 0.1);
-        backdrop-filter: blur(5px);
+        padding: 20px !important;
+        border-radius: 16px !important;
+        backdrop-filter: blur(12px);
+        box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+        transition: transform 0.3s ease;
     }
-    .stTable {
-        background: rgba(255, 255, 255, 0.02);
-        border-radius: 10px;
+    
+    div[data-testid="stMetric"]:hover {
+        transform: translateY(-5px);
+        border-color: rgba(0, 210, 255, 0.3);
     }
-    h1, h2, h3 {
-        color: #00d2ff !important;
+
+    /* Titles and Headers */
+    h1 {
         font-family: 'Inter', sans-serif;
+        font-weight: 800;
+        background: linear-gradient(90deg, #00d2ff 0%, #3a7bd5 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        letter-spacing: -1px;
     }
+
+    /* Tabs Styling */
+    .stTabs [data-baseweb="tab-list"] {
+        gap: 10px;
+        background-color: transparent;
+    }
+
+    .stTabs [data-baseweb="tab"] {
+        height: 45px;
+        background-color: rgba(255, 255, 255, 0.05);
+        border-radius: 8px 8px 0px 0px;
+        color: #888;
+        padding-top: 10px;
+        padding-bottom: 10px;
+    }
+
+    .stTabs [aria-selected="true"] {
+        background-color: rgba(0, 210, 255, 0.1) !important;
+        color: #00d2ff !important;
+        border-bottom: 2px solid #00d2ff !important;
+    }
+
+    /* Indicators */
+    .status-dot {
+        height: 10px;
+        width: 10px;
+        border-radius: 50%;
+        display: inline-block;
+        margin-right: 5px;
+    }
+    .status-online { background-color: #00ff88; box-shadow: 0 0 10px #00ff88; }
+    .status-offline { background-color: #ff4b4b; box-shadow: 0 0 10px #ff4b4b; }
+    .status-warn { background-color: #ffa500; box-shadow: 0 0 10px #ffa500; }
 </style>
 """, unsafe_allow_html=True)
 
 # Sidebar
 with st.sidebar:
+    st.image("https://img.icons8.com/fluency/96/dashboard.png", width=80)
     st.header("📊 Settings")
-    analysis_mode = st.radio("Range:", ["日次", "週次"])
-    target_date = st.date_input("Target Date:", date.today())
+    analysis_mode = st.radio("Range Selection:", ["日次", "週次"])
+    target_date = st.date_input("Select Target Date:", date.today())
     
     st.markdown("---")
+    st.header("🔌 System Health")
+    
+    # GitHub Health
+    github_status_val = get_github_status()
+    gh_class = "status-online" if github_status_val != "UNKNOWN" else "status-warn"
+    st.markdown(f"**GitHub:** <span class='status-dot {gh_class}'></span> Connected", unsafe_allow_html=True)
+    
+    # Toggl Health
+    tg_class = "status-online" if TOGGL_TOKEN != "REPLACE_ME" else "status-offline"
+    st.markdown(f"**Toggl API:** <span class='status-dot {tg_class}'></span> {'Active' if tg_class == 'status-online' else 'Missing Token'}", unsafe_allow_html=True)
+
+    st.markdown("---")
     st.header("🎮 Remote Control")
-    is_logging = st.checkbox("Enable PC Tracking", help="Triggers the remote logger via GitHub")
+    
+    # Sync initial state
+    if 'logger_active' not in st.session_state:
+        st.session_state.logger_active = (github_status_val == "ON")
+    
+    is_logging = st.toggle("Enable PC Tracking", value=st.session_state.logger_active, help="Triggers the remote logger via GitHub")
+    
+    if is_logging != st.session_state.logger_active:
+        status_text = "ON" if is_logging else "OFF"
+        update_github_status(status_text)
+        st.session_state.logger_active = is_logging
+
     if is_logging:
-        update_github_status("ON")
-        st.success("Remote: ON")
+        st.success("Remote Logger: ACTIVE", icon="📡")
     else:
-        update_github_status("OFF")
-        st.warning("Remote: OFF")
+        st.info("Remote Logger: STANDBY", icon="💤")
 
 # Main Content
 st.title(f"🚀 Work Analysis Pro")
 st.caption(f"Analyzing {analysis_mode} data for {target_date}")
 
 # Fetch Data
-df_pc, period_text = get_pc_analysis(target_date, analysis_mode)
+df_pc, period_text, df_timeline = get_pc_analysis(target_date, analysis_mode)
 df_toggl = get_toggl_analysis(target_date, analysis_mode)
 
 # Summary Metrics Layer
 m1, m2, m3 = st.columns(3)
-total_pc = df_pc['合計時間(h)'].sum() if df_pc is not None else 0
+
+# Exclude Idle from Total PC Active Time for metrics
+total_pc = 0
+if df_pc is not None:
+    total_pc = df_pc[df_pc['アプリ'] != 'Idle/Locked (休憩/離席)']['合計時間(h)'].sum()
+
 total_toggl = df_toggl['時間(h)'].sum() if df_toggl is not None else 0
 gap = round(total_pc - total_toggl, 2)
 
 with m1:
-    st.metric("Total PC Active Time", f"{total_pc}h", delta=None)
+    st.metric("Total Active PC Time", f"{round(total_pc, 1)}h", help="Excludes Idle/Locked time")
 with m2:
-    st.metric("Total Toggl Tracked", f"{total_toggl}h", delta=None)
+    st.metric("Total Toggl Tracked", f"{round(total_toggl, 1)}h")
 with m3:
-    st.metric("Efficiency Gap", f"{gap}h", delta=f"{round(gap/total_pc*100, 1)}%" if total_pc > 0 else "0%", delta_color="inverse")
+    delta_val = f"{round(gap/total_pc*100, 1)}%" if total_pc > 0 else "0%"
+    st.metric("Efficiency Gap", f"{gap}h", delta=delta_val, delta_color="inverse")
 
 # Detailed Analysis
 st.markdown("---")
-tab1, tab2 = st.tabs(["💻 PC Logs", "⏱️ Toggl Entries"])
+tab1, tab2, tab3 = st.tabs(["💻 PC Logs", "⏱️ Toggl Entries", "📈 Activity Timeline"])
 
 with tab1:
     if df_pc is not None:
@@ -248,10 +335,16 @@ with tab1:
                 df_pc, values='合計時間(h)', names='アプリ', 
                 hole=0.6, color_discrete_sequence=px.colors.qualitative.Pastel
             )
-            fig_pc.update_layout(margin=dict(t=0, b=0, l=0, r=0), showlegend=True)
+            fig_pc.update_layout(
+                margin=dict(t=30, b=0, l=0, r=0), 
+                showlegend=True,
+                paper_bgcolor='rgba(0,0,0,0)',
+                plot_bgcolor='rgba(0,0,0,0)',
+                font=dict(color="#ffffff")
+            )
             st.plotly_chart(fig_pc, use_container_width=True)
         with c2:
-            st.dataframe(df_pc, use_container_width=True, hide_index=True)
+            st.dataframe(df_pc.sort_values('合計時間(h)', ascending=False), use_container_width=True, hide_index=True)
     else:
         st.info(f"No PC logs found for {target_date}.")
 
@@ -264,13 +357,47 @@ with tab2:
                 df_toggl, x='作業内容', y='時間(h)', color='作業内容', 
                 text_auto=True, color_discrete_sequence=px.colors.qualitative.Set2
             )
-            fig_toggl.update_layout(margin=dict(t=0, b=0, l=0, r=0))
+            fig_toggl.update_layout(
+                margin=dict(t=30, b=0, l=0, r=0),
+                paper_bgcolor='rgba(0,0,0,0)',
+                plot_bgcolor='rgba(0,0,0,0)',
+                font=dict(color="#ffffff")
+            )
             st.plotly_chart(fig_toggl, use_container_width=True)
         with c4:
             st.dataframe(df_toggl, use_container_width=True, hide_index=True)
     else:
         st.warning(f"No Toggl records found for {target_date}.")
 
+with tab3:
+    if df_timeline is not None:
+        st.subheader(f"Activity Distribution {period_text}")
+        # Create a timeline chart
+        df_timeline['hour'] = df_timeline['timestamp'].dt.hour
+        fig_time = px.histogram(
+            df_timeline, x='timestamp', color='アプリ',
+            nbins=48, # 30 min intervals
+            color_discrete_map={cat: px.colors.qualitative.Pastel[i%len(px.colors.qualitative.Pastel)] for i, cat in enumerate(APP_CATEGORIES.keys())}
+        )
+        fig_time.update_layout(
+            margin=dict(t=30, b=0, l=0, r=0),
+            paper_bgcolor='rgba(0,0,0,0)',
+            plot_bgcolor='rgba(0,0,0,0)',
+            font=dict(color="#ffffff"),
+            xaxis_title="Time of Day",
+            yaxis_title="Samples (Activity Density)",
+            bargap=0.1
+        )
+        st.plotly_chart(fig_time, use_container_width=True)
+        st.caption("This chart shows the density of PC activity categorized by application type throughout the selected period.")
+    else:
+        st.info("Detailed timeline data not available for the selected view.")
+
 # Footer
 st.markdown("---")
-st.caption("Powered by Streamlit & Toggl API | Made for efficiency.")
+st.markdown("""
+<div style='text-align: center; color: #888; font-size: 0.8rem;'>
+    Powered by Streamlit & Toggl API | Refined for 100% Productivity Clarity<br>
+    © 2026 Work Analysis Pro
+</div>
+""", unsafe_allow_html=True)
